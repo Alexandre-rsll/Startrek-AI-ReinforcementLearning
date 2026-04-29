@@ -34,6 +34,17 @@ POLICIES = {
     "heuristic": heuristic_policy,
 }
 
+def get_end_event(obs, terminated, truncated):
+    if truncated:
+        return "sleep"
+    if terminated:
+        if obs[6] and obs[7]:
+            return "landed"
+        if abs(obs[0]) >= 0.95:
+            return "out_of_view"
+        return "crash"
+    return "quit"
+
 def run(cfg, render=False):
     policy = POLICIES[cfg["policy"]]
     render_mode = "human" if render else None
@@ -42,7 +53,7 @@ def run(cfg, render=False):
     for episode in range(cfg["episodes"]):
         obs, _ = env.reset(seed=cfg["seed"] + episode)
         total_reward = 0.0
-        quit_requested = False
+        terminated = truncated = quit_requested = False
         while True:
             if render:
                 for event in pygame.event.get():
@@ -56,7 +67,8 @@ def run(cfg, render=False):
             total_reward += reward
             if terminated or truncated:
                 break
-        print(f"episode {episode + 1:4d} | reward {total_reward:8.2f}")
+        cause = get_end_event(obs, terminated, truncated) if not quit_requested else "quit"
+        print(f"episode {episode + 1:4d} | reward {total_reward:8.2f} | {cause}")
         if quit_requested:
             break
     env.close()
