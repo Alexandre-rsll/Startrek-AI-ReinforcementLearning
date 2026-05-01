@@ -1,0 +1,15 @@
+Project name: Star Trek
+Date: 30/04/2026
+Participants: Alexandre, Manmohit and Maksymilian
+
+During this weekly meeting, we discussed the organization of the project after a new member joined the group.
+The project was first planned for two people, but we now had to split the work between three members.
+
+We decided that all members would work together on the algorithms so that everyone could understand and contribute to the main logic of the project.
+
+Maksymilian was assigned to write the reports and keep the project documentation updated in order to track the progress of the team.
+
+Next steps:
+- Continue working on the algorithms.
+- Keep the reports and documentation updated.
+- Continue the project work next weekend.
