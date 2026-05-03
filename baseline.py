@@ -86,8 +86,12 @@ class Memory():
 
 replay = Memory(MEMORY_CAPACITY)
 
-def  DQN(obs):
-    return
+def  DQN( epsilon, greedy_action, action_space):
+    random_value = random.random()
+    if random_value > epsilon:
+        return greedy_action
+    if random_value <= epsilon:
+        return action_space.sample()
 
 POLICIES = {
     "random": random_policy,
