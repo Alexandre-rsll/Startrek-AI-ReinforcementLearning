@@ -60,6 +60,32 @@ class NeuralNetwork(nn.Module):
         return x.argmax().detach().item()
 
 
+class Memory():
+    def __init__(self, N):
+        self.D = deque(maxlen=N)
+
+    def store_transition(self, state, action, reward, done, new_state):
+        return self.D.append((state, action, reward, done, new_state))
+    
+    def retrieve_transitions(self):
+        transitions = random.sample(self.D, BATCH_SIZE)
+
+        states = ([t[0] for t in transitions])
+        actions = ([t[1] for t in transitions])
+        rewards = ([t[2] for t in transitions])
+        dones = ([t[3] for t in transitions])
+        new_states = ([t[4] for t in transitions])
+
+        states_t = torch.FloatTensor(states).to(device)
+        actions_t = torch.LongTensor(actions).unsqueeze(1).to(device)
+        rewards_t = torch.FloatTensor(rewards).unsqueeze(1).to(device)
+        dones_t = torch.FloatTensor(dones).unsqueeze(1).to(device)
+        new_states_t = torch.FloatTensor(new_states).to(device)
+
+        return states_t, actions_t, rewards_t, dones_t, new_states_t
+
+replay = Memory(MEMORY_CAPACITY)
+
 def  DQN(obs):
     return
 
