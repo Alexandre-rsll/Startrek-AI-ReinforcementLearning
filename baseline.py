@@ -14,6 +14,7 @@ import pygame
 from collections import deque
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 LEARNING_RATE = 5e-4
 GAMMA = 0.99
@@ -46,9 +47,9 @@ def heuristic_policy(obs):
 class NeuralNetwork(nn.Module):
     def __init__(self, env):
         super().__init__()
-        self.fc1 = nn.Linear(env.observation_space.shape[0], 128)
-        self.fc2 = nn.Linear(128, 128)
-        self.fc3 = nn.Linear(128, env.action_space.n)
+        self.linear1 = nn.Linear(env.observation_space.shape[0], 128)
+        self.linear2 = nn.Linear(128, 128)
+        self.linear3 = nn.Linear(128, env.action_space.n)
 
     def forward(self, x):
         x = F.relu(self.linear1(x))
@@ -119,6 +120,7 @@ def run(cfg, render=False):
     target_network = NeuralNetwork(env)
     # Voir si on peut utiliser un optimizer 
     optimizer = torch.optim.RMSprop(params=online_network.parameters(), lr=LEARNING_RATE)
+    loss_fn = nn.SmoothL1Loss()
     for episode in range(cfg["episodes"]):
         obs, _ = env.reset(seed=cfg["seed"] + episode)
         total_reward = 0.0
