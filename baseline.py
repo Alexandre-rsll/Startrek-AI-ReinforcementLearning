@@ -11,6 +11,7 @@ import gymnasium as gym
 import numpy as np
 import yaml
 import pygame
+import torch.nn as nn
 
 def random_policy(_obs):
     return random.randint(0, 3)
@@ -29,9 +30,29 @@ def heuristic_policy(obs):
         return 2
     return 0
 
+class NeuralNetwork(nn.Module):
+    def __init__(self, env):
+        super().__init__()
+        self.fc1 = nn.Linear(env.observation_space.shape[0], 128)
+        self.fc2 = nn.Linear(128, 128)
+        self.fc3 = nn.Linear(128, env.action_space.n)
+
+    def forward(self, x):
+        x = F.relu(self.linear1(x))
+        x = F.relu(self.linear2(x))
+        x = self.linear3(x)
+        return x
+
+    def predict(self, x):
+        return x.argmax().detach().item()
+
+def  DQN(obs):
+    return
+
 POLICIES = {
     "random": random_policy,
     "heuristic": heuristic_policy,
+    "DQN" : DQN,
 }
 
 def get_end_event(obs, terminated, truncated):
