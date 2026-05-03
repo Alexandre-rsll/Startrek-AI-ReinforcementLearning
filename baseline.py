@@ -11,7 +11,20 @@ import gymnasium as gym
 import numpy as np
 import yaml
 import pygame
+from collections import deque
+import torch
 import torch.nn as nn
+
+LEARNING_RATE = 5e-4
+GAMMA = 0.99
+BATCH_SIZE = 32
+MEMORY_CAPACITY = 10000
+EPISODES = 500
+FRAMES = 1000
+UPDATE_FREQUENCY = 1000
+
+
+device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
 def random_policy(_obs):
     return random.randint(0, 3)
@@ -46,6 +59,7 @@ class NeuralNetwork(nn.Module):
     def predict(self, x):
         return x.argmax().detach().item()
 
+
 def  DQN(obs):
     return
 
@@ -71,6 +85,10 @@ def run(cfg, render=False):
     render_mode = "human" if render else None
     env = gym.make("LunarLander-v3", render_mode=render_mode)
 
+    online_network = NeuralNetwork(env)
+    target_network = NeuralNetwork(env)
+    # Voir si on peut utiliser un optimizer 
+    optimizer = torch.optim.RMSprop(params=online_network.parameters(), lr=LEARNING_RATE)
     for episode in range(cfg["episodes"]):
         obs, _ = env.reset(seed=cfg["seed"] + episode)
         total_reward = 0.0
