@@ -206,6 +206,12 @@ def run(cfg, render=False):
         train_rewards.append(ep_reward)
 
     env.close()
+
+    if policy_name == "DQN":
+        model_path = cfg.get("model_path", "model.pth")
+        torch.save(online_network.state_dict(), model_path)
+        print(f"Model saved to {model_path}")
+
     return train_rewards
 
 if __name__ == "__main__":
