@@ -15,15 +15,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-LEARNING_RATE = 5e-4
-GAMMA = 0.99
-BATCH_SIZE = 32
-MEMORY_CAPACITY = 10000
-EPISODES = 500
-FRAMES = 1000
-UPDATE_FREQUENCY = 1000
-
-
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
 def random_policy(_obs):
@@ -65,14 +56,15 @@ class NeuralNetwork(nn.Module):
 
 
 class Memory():
-    def __init__(self, N):
-        self.D = deque(maxlen=N)
+    def __init__(self, capacity, batch_size):
+        self.D = deque(maxlen=capacity)
+        self.batch_size = batch_size
 
     def store_transition(self, state, action, reward, done, new_state):
         return self.D.append((state, action, reward, done, new_state))
-    
+
     def retrieve_transitions(self):
-        transitions = random.sample(self.D, BATCH_SIZE)
+        transitions = random.sample(self.D, self.batch_size)
 
         states = ([t[0] for t in transitions])
         actions = ([t[1] for t in transitions])
@@ -94,19 +86,12 @@ class Memory():
         if random_value <= epsilon:
             return action_space.sample()
 
-replay = Memory(MEMORY_CAPACITY)
-recent_rewards = deque(maxlen=10)
-train_rewards = []
-episode_reward = 0
-episode_loss = []
-quit_requested = False
-steps = 0
-
-def DQN(epsilon, online_network, target_network, loss_fn, optimizer, env, state, steps):
+def DQN(epsilon, online_network, target_network, loss_fn, optimizer, env, state, steps,
+        replay, gamma, frames, update_frequency):
     episode_reward = 0.0
     episode_loss = []
 
-    for frame in range(FRAMES):
+    for _ in range(frames):
         epsilon = max(0.1, epsilon * 0.99995)
         # interacting with the environment
         state_t = torch.as_tensor(np.array(state), dtype=torch.float32).to(device)
@@ -123,20 +108,20 @@ def DQN(epsilon, online_network, target_network, loss_fn, optimizer, env, state,
         states, actions, rewards, dones, new_states = replay.retrieve_transitions()
 
         max_next_Q = target_network.forward(new_states).max(dim=1, keepdim=True)[0]
-        Y = rewards + GAMMA * (1 - dones) * max_next_Q
+        Y = rewards + gamma * (1 - dones) * max_next_Q
 
         current_Q = online_network.forward(states).gather(dim=1, index=actions)
 
-        loss = loss_fn(Y, current_Q)        
+        loss = loss_fn(Y, current_Q)
         episode_loss.append(loss.item())
 
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-        if steps % UPDATE_FREQUENCY == 0:
+        if steps % update_frequency == 0:
             target_network.load_state_dict(online_network.state_dict())
         steps += 1
-        if done or trunc: 
+        if done or trunc:
             break
 
     cause = get_end_event(state, done, trunc)
@@ -160,23 +145,31 @@ def get_end_event(obs, terminated, truncated):
     return "quit"
 
 def run(cfg, render=False):
-    policy_name = cfg["policy"]
+    policy_name  = cfg["policy"]
+    learning_rate = cfg["learning_rate"]
+    gamma = cfg["gamma"]
+    batch_size = cfg["batch_size"]
+    memory_capacity = cfg["memory_capacity"]
+    frames = cfg["frames"]
+    update_frequency = cfg["update_frequency"]
+
     render_mode = "human" if render else None
     env = gym.make("LunarLander-v3", render_mode=render_mode)
 
     online_network = NeuralNetwork(env).to(device)
     target_network = NeuralNetwork(env).to(device)
     target_network.load_state_dict(online_network.state_dict())
-    optimizer = torch.optim.RMSprop(params=online_network.parameters(), lr=LEARNING_RATE)
+    optimizer = torch.optim.RMSprop(params=online_network.parameters(), lr=learning_rate)
     loss_fn = nn.SmoothL1Loss()
+    replay = Memory(memory_capacity, batch_size)
 
     epsilon = 1.0
     steps = 0
     train_rewards = []
 
-    if (policy_name == "DQN") :
+    if policy_name == "DQN":
         state, _ = env.reset()
-        for _ in range(MEMORY_CAPACITY):
+        for _ in range(memory_capacity):
             action = env.action_space.sample()
 
             new_state, reward, done, _, _ = env.step(action)
@@ -192,7 +185,8 @@ def run(cfg, render=False):
 
         if policy_name == "DQN":
             ep_reward, ep_loss, epsilon, steps, cause = DQN(
-                epsilon, online_network, target_network, loss_fn, optimizer, env, obs, steps
+                epsilon, online_network, target_network, loss_fn, optimizer, env, obs, steps,
+                replay, gamma, frames, update_frequency
             )
             mean_loss = np.mean(ep_loss) if ep_loss else 0.0
             print(f"Episode {episode + 1:4d} | reward: {ep_reward:8.2f} | loss: {mean_loss:.4f} | eps: {epsilon:.3f} | cause: {cause}")
