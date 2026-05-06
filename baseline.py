@@ -10,7 +10,6 @@ import random
 import gymnasium as gym
 import numpy as np
 import yaml
-import pygame
 from collections import deque
 import torch
 import torch.nn as nn
@@ -30,7 +29,7 @@ device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 def random_policy(_obs):
     return random.randint(0, 3)
 
-def heuristic_policy(obs):
+def heuristic(obs):
     _, _, _, vy, angle, angular_vel, left_leg, right_leg = obs
 
     if left_leg and right_leg:
@@ -44,12 +43,16 @@ def heuristic_policy(obs):
         return 2
     return 0
 
+def heuristic_policy(obs):
+    return heuristic(obs)
+
+
 class NeuralNetwork(nn.Module):
     def __init__(self, env):
         super().__init__()
-        self.linear1 = nn.Linear(env.observation_space.shape[0], 128)
-        self.linear2 = nn.Linear(128, 128)
-        self.linear3 = nn.Linear(128, env.action_space.n)
+        self.linear1 = nn.Linear(env.observation_space.shape[0], 64)
+        self.linear2 = nn.Linear(64, 64)
+        self.linear3 = nn.Linear(64, env.action_space.n)
 
     def forward(self, x):
         x = F.relu(self.linear1(x))
@@ -84,15 +87,60 @@ class Memory():
         new_states_t = torch.FloatTensor(new_states).to(device)
 
         return states_t, actions_t, rewards_t, dones_t, new_states_t
+    def get_action(self, epsilon, greedy_action, action_space):
+        random_value = random.random()
+        if random_value > epsilon:
+            return greedy_action
+        if random_value <= epsilon:
+            return action_space.sample()
 
 replay = Memory(MEMORY_CAPACITY)
+recent_rewards = deque(maxlen=10)
+train_rewards = []
+episode_reward = 0
+episode_loss = []
+quit_requested = False
+steps = 0
 
-def  DQN( epsilon, greedy_action, action_space):
-    random_value = random.random()
-    if random_value > epsilon:
-        return greedy_action
-    if random_value <= epsilon:
-        return action_space.sample()
+def DQN(epsilon, online_network, target_network, loss_fn, optimizer, env, state, steps):
+    episode_reward = 0.0
+    episode_loss = []
+
+    for frame in range(FRAMES):
+        epsilon = max(0.1, epsilon * 0.99995)
+        # interacting with the environment
+        state_t = torch.as_tensor(np.array(state), dtype=torch.float32).to(device)
+        q_values = online_network.forward(state_t)
+        greedy_action = online_network.predict(q_values)
+        action = replay.get_action(epsilon, greedy_action, env.action_space)
+
+        new_state, reward, done, trunc, _ = env.step(action)
+        episode_reward += reward
+        replay.store_transition(state, action, reward, done, new_state)
+
+        state = new_state
+        ## updating network
+        states, actions, rewards, dones, new_states = replay.retrieve_transitions()
+
+        max_next_Q = target_network.forward(new_states).max(dim=1, keepdim=True)[0]
+        Y = rewards + GAMMA * (1 - dones) * max_next_Q
+
+        current_Q = online_network.forward(states).gather(dim=1, index=actions)
+
+        loss = loss_fn(Y, current_Q)        
+        episode_loss.append(loss.item())
+
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+        if steps % UPDATE_FREQUENCY == 0:
+            target_network.load_state_dict(online_network.state_dict())
+        steps += 1
+        if done or trunc: 
+            break
+
+    cause = get_end_event(state, done, trunc)
+    return episode_reward, episode_loss, epsilon, steps, cause
 
 POLICIES = {
     "random": random_policy,
@@ -112,37 +160,59 @@ def get_end_event(obs, terminated, truncated):
     return "quit"
 
 def run(cfg, render=False):
-    policy = POLICIES[cfg["policy"]]
+    policy_name = cfg["policy"]
     render_mode = "human" if render else None
     env = gym.make("LunarLander-v3", render_mode=render_mode)
 
-    online_network = NeuralNetwork(env)
-    target_network = NeuralNetwork(env)
-    # Voir si on peut utiliser un optimizer 
+    online_network = NeuralNetwork(env).to(device)
+    target_network = NeuralNetwork(env).to(device)
+    target_network.load_state_dict(online_network.state_dict())
     optimizer = torch.optim.RMSprop(params=online_network.parameters(), lr=LEARNING_RATE)
     loss_fn = nn.SmoothL1Loss()
+
+    epsilon = 1.0
+    steps = 0
+    train_rewards = []
+
+    if (policy_name == "DQN") :
+        state, _ = env.reset()
+        for _ in range(MEMORY_CAPACITY):
+            action = env.action_space.sample()
+
+            new_state, reward, done, _, _ = env.step(action)
+
+            replay.store_transition(state, action, reward, done, new_state)
+
+            state = new_state
+
+            if done:
+                state, _ = env.reset()
     for episode in range(cfg["episodes"]):
         obs, _ = env.reset(seed=cfg["seed"] + episode)
-        total_reward = 0.0
-        terminated = truncated = quit_requested = False
-        while True:
-            if render:
-                for event in pygame.event.get():
-                    if event.type == pygame.QUIT:
-                        quit_requested = True
-                        break
-            if quit_requested:
-                break
-            action = policy(obs)
-            obs, reward, terminated, truncated, _ = env.step(action)
-            total_reward += reward
-            if terminated or truncated:
-                break
-        cause = get_end_event(obs, terminated, truncated) if not quit_requested else "quit"
-        print(f"episode {episode + 1:4d} | reward {total_reward:8.2f} | {cause}")
-        if quit_requested:
-            break
+
+        if policy_name == "DQN":
+            ep_reward, ep_loss, epsilon, steps, cause = DQN(
+                epsilon, online_network, target_network, loss_fn, optimizer, env, obs, steps
+            )
+            mean_loss = np.mean(ep_loss) if ep_loss else 0.0
+            print(f"Episode {episode + 1:4d} | reward: {ep_reward:8.2f} | loss: {mean_loss:.4f} | eps: {epsilon:.3f} | cause: {cause}")
+        else:
+            ep_reward = 0.0
+            terminated = truncated = False
+            policy = POLICIES[policy_name]
+            while True:
+                action = policy(obs)
+                obs, reward, terminated, truncated, _ = env.step(action)
+                ep_reward += reward
+                if terminated or truncated:
+                    break
+            cause = get_end_event(obs, terminated, truncated)
+            print(f"Episode {episode + 1:4d} | reward: {ep_reward:8.2f} | cause: {cause}")
+
+        train_rewards.append(ep_reward)
+
     env.close()
+    return train_rewards
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
