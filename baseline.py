@@ -14,6 +14,9 @@ from collections import deque
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import matplotlib
+import matplotlib.pyplot as plt
+import os
 
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
@@ -92,7 +95,7 @@ def DQN(epsilon, online_network, target_network, loss_fn, optimizer, env, state,
     episode_loss = []
 
     for _ in range(frames):
-        epsilon = max(0.1, epsilon * 0.99995)
+        epsilon = max(0.01, epsilon * 0.99995)
         # interacting with the environment
         state_t = torch.as_tensor(np.array(state), dtype=torch.float32).to(device)
         q_values = online_network.forward(state_t)
@@ -166,6 +169,9 @@ def run(cfg, render=False):
     epsilon = 1.0
     steps = 0
     train_rewards = []
+    train_epsilons = []
+    train_losses = []
+    train_causes = []
 
     if policy_name == "DQN":
         state, _ = env.reset()
@@ -189,6 +195,8 @@ def run(cfg, render=False):
                 replay, gamma, frames, update_frequency
             )
             mean_loss = np.mean(ep_loss) if ep_loss else 0.0
+            train_epsilons.append(epsilon)
+            train_losses.append(mean_loss)
             print(f"Episode {episode + 1:4d} | reward: {ep_reward:8.2f} | loss: {mean_loss:.4f} | eps: {epsilon:.3f} | cause: {cause}")
         else:
             ep_reward = 0.0
@@ -204,6 +212,7 @@ def run(cfg, render=False):
             print(f"Episode {episode + 1:4d} | reward: {ep_reward:8.2f} | cause: {cause}")
 
         train_rewards.append(ep_reward)
+        train_causes.append(cause)
 
     env.close()
 
