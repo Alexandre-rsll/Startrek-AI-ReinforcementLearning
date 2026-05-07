@@ -174,7 +174,7 @@ def run(cfg, render=False):
     train_causes = []
 
     if policy_name == "DQN":
-        state, _ = env.reset()
+        state, _ = env.reset(seed=cfg["seed"])
         for _ in range(memory_capacity):
             action = env.action_space.sample()
 
