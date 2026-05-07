@@ -46,3 +46,19 @@ def evaluate(model_path, episodes, seed, render):
     env.close()
     print(f"\nMean reward over {episodes} episodes: {np.mean(rewards):.2f} Â± {np.std(rewards):.2f}")
     return rewards
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--render", action="store_true")
+    args = parser.parse_args()
+
+    with open(args.config) as f:
+        cfg = yaml.safe_load(f)
+
+    evaluate(
+        model_path= cfg["model_path"],
+        episodes= 100,
+        seed= cfg.get("seed", 0),
+        render= args.render,
+    )
