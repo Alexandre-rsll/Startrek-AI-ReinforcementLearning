@@ -1,0 +1,23 @@
+Weekly Report - 06/05/2026
+
+Project name: Start Trek
+Participants: All group members were present
+
+During this weekly meeting, we talked about the progress of the project and the work done on the reinforcement learning algorithm.
+All members of the group worked on the DQN algorithm in order to better understand how it works and how it can be improved for the Lunar Lander environment.
+
+We also started focusing on the possibility of implementing a Double DQN algorithm. Since this approach is more advanced,
+all members of the group are currently reading research papers and documentation about it to understand the differences with a classic DQN and how it could improve the results.
+
+The workload has been split correctly between the members of the group, and everyone now has a clearer idea of what they need to continue working on.
+We will continue following each member’s progress during the next sessions and adjust the organization if needed.
+
+Next steps:
+- Continue working on the DQN algorithm.
+- Study research papers about Double DQN.
+- Compare the classic DQN approach with Double DQN.
+- Continue tracking the progress of each group member.
+
+Conclusion:
+This weekly meeting allowed us to review the current progress on the DQN algorithm and to prepare the next step of the project,
+which is to study and possibly implement a Double DQN solution.
