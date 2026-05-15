@@ -8,6 +8,7 @@
 import argparse
 import random
 import gymnasium as gym
+from gymnasium.wrappers import RecordVideo
 import numpy as np
 import yaml
 from collections import deque
@@ -408,8 +409,21 @@ def run(cfg, render=False):
     frames = cfg["frames"]
     update_frequency = cfg["update_frequency"]
 
-    render_mode = "human" if render else None
-    env = gym.make("LunarLander-v3", render_mode=render_mode)
+    video_interval = cfg.get("video_interval", 10)
+    video_dir = os.path.splitext(cfg.get("model_path", f"runs/{policy_name}"))[0] + "_videos"
+
+    if render:
+        env = gym.make("LunarLander-v3", render_mode="human")
+    else:
+        env = gym.make("LunarLander-v3", render_mode="rgb_array")
+        env = RecordVideo(
+            env,
+            video_folder=video_dir,
+            episode_trigger=lambda ep, n=video_interval: ep % n == 0,
+            name_prefix=policy_name,
+            disable_logger=True,
+        )
+        print(f"Videos will be saved to {video_dir}/ every {video_interval} episodes")
 
     online_network = NeuralNetwork(env).to(device)
     target_network = NeuralNetwork(env).to(device)
@@ -490,8 +504,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True)
     parser.add_argument("--render", action="store_true")
+    parser.add_argument("--video-interval", type=int, default=100,
+                        help="Record a video every N episodes (overrides config)")
     args = parser.parse_args()
 
     with open(args.config) as f:
         cfg = yaml.safe_load(f)
+
+    if args.video_interval is not None:
+        cfg["video_interval"] = args.video_interval
+
     run(cfg, render=args.render)
