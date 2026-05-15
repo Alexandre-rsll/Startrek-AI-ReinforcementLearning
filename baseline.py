@@ -400,7 +400,7 @@ def save_plots(cfg, train_rewards, train_epsilons, train_losses, train_causes, t
 
 
 def run(cfg, render=False):
-    policy_name  = cfg["policy"]
+    policy_name = cfg["policy"]
     learning_rate = cfg["learning_rate"]
     gamma = cfg["gamma"]
     batch_size = cfg["batch_size"]
